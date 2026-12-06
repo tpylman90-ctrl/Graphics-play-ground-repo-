@@ -14,3 +14,13 @@ project.write_text(project.read_text().replace("res://scenes/menu/LaunchMenu.tsc
 # Keep all in-game attribution files and use this app's own signing/package settings.
 preset = (here.parent / "export_presets.cfg").read_text().replace('include_filter=""','include_filter="assets/*/CREDITS.txt,assets/**/CREDITS.txt,*.txt"')
 (game / "export_presets.cfg").write_text(preset)
+
+shutil.copy(here / "sightlines.gd", game / "scripts/world")
+world = game / "scripts/world/practice_world.gd"
+source = world.read_text()
+source = source.replace("func _create_blocks() -> void:", 'const SIGHTLINES := preload("res://scripts/world/sightlines.gd")\n\nfunc _create_blocks() -> void:')
+source = source.replace('            BATCH.build(self,data.far,', '            SIGHTLINES.install_occluders(self,data.far)\n            BATCH.build(self,data.far,')
+source = source.replace('"detail":data.detail', '"facade_groups":SIGHTLINES.partition(data.detail),"detail":data.detail')
+source = source.replace('    BATCH.build(parent,block_data[c].detail,"Street facade",false,block_data[c].finish)', '    for cell in block_data[c].facade_groups:\n        BATCH.build(parent,block_data[c].facade_groups[cell],"Street facade %s" % cell,false,block_data[c].finish)')
+world.write_text(source)
+project.write_text(project.read_text().replace("[rendering]", "[rendering]\nocclusion_culling/use_occlusion_culling=true"))
