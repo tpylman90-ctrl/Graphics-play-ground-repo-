@@ -1,16 +1,22 @@
 extends Node3D
 
-const MODES = ["Resident", "Whole block", "Sliced"]
+const STREAM_MODES = ["Resident", "Whole block", "Sliced"]
 const START = 135.0
 const FINISH = -135.0
 const SPEED = 24.0
-const ROWS = 22
+const ROWS = 34
+const FORWARD_RANGE = 180.0
+const SIDE_RANGE = 42.0
 const PER_ROW = 8
 
 var cam := Camera3D.new()
 var buildings := Node3D.new()
 var facade := ShaderMaterial.new()
 var hud := Label.new()
+var modes := ["Wide", "Corridor"]
+var direction_test := true
+var last_visibility_z := INF
+var results := {}
 var mode := 0
 var cursor := 0
 var last_us := 0
@@ -34,6 +40,9 @@ func paint(color: String) -> StandardMaterial3D:
 	return material
 
 func _ready() -> void:
+	direction_test = not "--streaming" in OS.get_cmdline_user_args()
+	if not direction_test:
+		modes.assign(STREAM_MODES)
 	facade.shader = preload("res://facade.gdshader")
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
@@ -54,15 +63,15 @@ func _ready() -> void:
 	add_child(sun)
 	add_child(cam)
 	cam.current = true
-	cam.far = 92.0
+	cam.far = FORWARD_RANGE if direction_test else 92.0
 	var asphalt := paint("#414650")
 	var curb := paint("#96908a")
 	var stripe := paint("#f6d193")
-	box(self, Vector3(650,.2,600), Vector3(0,-.16,0), asphalt)
+	box(self, Vector3(800,.2,840), Vector3(0,-.16,0), asphalt)
 	for side in [-1,1]:
 		for half in [-1,1]:
-			box(self,Vector3(70,.3,190),Vector3(side*45,.1,half*105),curb)
-	for i in range(-22,23):
+			box(self,Vector3(70,.3,390),Vector3(side*45,.1,half*205),curb)
+	for i in range(-50,51):
 		if absi(i) > 1:
 			box(self,Vector3(.16,.02,3),Vector3(0,.01,i*8),stripe)
 			box(self,Vector3(3,.02,.16),Vector3(i*8,.01,0),stripe)
@@ -97,6 +106,25 @@ func stream_ahead() -> void:
 		add_building()
 		budget -= 1
 
+# Test building footprints against a camera-aligned ellipse. Include the footprint
+# so a large facade stays visible while its near edge is inside the corridor.
+func update_visibility() -> void:
+	last_visibility_z = cam.position.z
+	var lateral_range := SIDE_RANGE if mode == 1 else FORWARD_RANGE
+	var forward := -cam.global_basis.z
+	var heading := Vector2(forward.x,forward.z).normalized()
+	var right := Vector2(-heading.y,heading.x)
+	var length_margin := 6.0*absf(heading.x)+6.5*absf(heading.y)
+	var width_margin := 6.0*absf(right.x)+6.5*absf(right.y)
+	for building: Node3D in buildings.get_children():
+		var offset := Vector2(building.position.x-cam.position.x, building.position.z-cam.position.z)
+		var along := offset.dot(heading)
+		var distance_forward := maxf(along-length_margin,0.0)/FORWARD_RANGE
+		var distance_side := maxf(absf(offset.dot(right))-width_margin,0.0)/lateral_range
+		var visible_here := along >= -20.0-length_margin and distance_forward**2+distance_side**2 <= 1.0
+		if building.visible != visible_here:
+			building.visible = visible_here
+
 func start_pass() -> void:
 	for child in buildings.get_children():
 		buildings.remove_child(child)
@@ -105,12 +133,14 @@ func start_pass() -> void:
 	cam.position = Vector3(3,2.8,START)
 	cam.rotation_degrees.x = -2
 	# Fill the initial visible corridor before timing begins in all modes.
-	while cursor < ROWS*PER_ROW and (mode == 0 or 168-floori(float(cursor)/PER_ROW)*16 >= START-110):
+	while cursor < ROWS*PER_ROW and (direction_test or mode == 0 or 168-floori(float(cursor)/PER_ROW)*16 >= START-110):
 		add_building()
+	if direction_test:
+		update_visibility()
 	cooling = 1.0
 	samples.clear()
 	last_us = 0
-	hud.text = "%s  |  60 FPS target\n%s" % [MODES[mode],previous]
+	hud.text = "%s  |  60 FPS target\n%s" % [modes[mode],previous]
 
 func _process(delta: float) -> void:
 	if cooling > 0:
@@ -121,16 +151,23 @@ func _process(delta: float) -> void:
 		samples.append((now-last_us)/1000.0)
 	last_us = now
 	cam.position.z -= SPEED * delta
-	stream_ahead()
+	if direction_test:
+		if absf(cam.position.z-last_visibility_z) >= 2.0:
+			update_visibility()
+	else:
+		stream_ahead()
 	if cam.position.z <= FINISH and not samples.is_empty():
 		samples.sort()
 		var p99 := samples[ceili(samples.size()*.99)-1]
 		var slow := samples.size()-samples.bsearch(25.0,false)
-		previous = "%s   p99 %.1f ms   worst %.1f ms   >25 ms %d/%d" % [MODES[mode],p99,samples.back(),slow,samples.size()]
+		previous = "%s   p99 %.1f ms   worst %.1f ms   >25 ms %d/%d" % [modes[mode],p99,samples.back(),slow,samples.size()]
 		print(previous)
+		if direction_test:
+			results[modes[mode]] = previous
+			previous = "\n".join(results.values())
 		passes += 1
-		mode = (mode+1)%MODES.size()
-		if passes == 3 and "--smoke" in OS.get_cmdline_user_args():
+		mode = (mode+1)%modes.size()
+		if passes == modes.size() and "--smoke" in OS.get_cmdline_user_args():
 			get_tree().quit()
 			return
 		start_pass()

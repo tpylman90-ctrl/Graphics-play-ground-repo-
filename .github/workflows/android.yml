@@ -57,13 +57,16 @@ jobs:
           p=Path("export_presets.cfg")
           p.write_text(p.read_text().replace("version/code=1", "version/code="+os.environ["GITHUB_RUN_NUMBER"]))
           PY
-      - name: Check all three benchmark passes
+      - name: Check visibility and streaming passes
         run: |
           set -euo pipefail
           godot --headless --editor --import
           godot --headless --fixed-fps 60 --quit-after 2400 -- --smoke 2>&1 | tee build/smoke.log
           ! grep -E 'SCRIPT ERROR|^ERROR:' build/smoke.log
-          grep -q '^Sliced   p99' build/smoke.log
+          grep -q '^Corridor   p99' build/smoke.log
+          godot --headless --fixed-fps 60 --quit-after 2400 -- --streaming --smoke 2>&1 | tee build/stream.log
+          ! grep -E 'SCRIPT ERROR|^ERROR:' build/stream.log
+          grep -q '^Sliced   p99' build/stream.log
       - name: Build Android ARM64 benchmark
         run: godot --headless --export-debug Android build/Intersection-Lab.apk
       - uses: actions/upload-artifact@v4
