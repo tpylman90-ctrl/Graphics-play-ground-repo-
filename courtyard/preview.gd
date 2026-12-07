@@ -10,7 +10,12 @@ func capture() -> void:
 	var camera := root.get_camera_3d()
 	current_scene.get_node("Controls").hide()
 	current_scene.get_node("FPS").hide()
-	for view in ["street","overview"]:
+	current_scene.get_node("Player").set_physics_process(false)
+	for view in ["street","planting-and-panes","overview"]:
+		if view == "planting-and-panes":
+			camera.top_level = true
+			camera.position = Vector3(9.8,1.65,-5.6)
+			camera.look_at(Vector3(14,1.1,-10))
 		if view == "overview":
 			camera.top_level = true
 			camera.position = Vector3(64,85,70)

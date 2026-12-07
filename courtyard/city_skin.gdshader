@@ -19,5 +19,7 @@ void fragment(){
 	float detail=1.0-smoothstep(.15,.5,max(fwidth(uv.x),fwidth(uv.y)));
 	vec3 front=mix(wall*.80,mix(wall,glass,pane*jamb),detail);
 	ALBEDO=mix(front,tint*.62,step(.6,abs(face.y)));
-	ROUGHNESS=mix(.85,.46,pane*jamb*detail);
+	float glazing = pane*jamb*detail*(1.0-step(.6,abs(face.y)));
+	ROUGHNESS=mix(.85,.32,glazing);
+	SPECULAR=mix(.35,.56,glazing);
 }

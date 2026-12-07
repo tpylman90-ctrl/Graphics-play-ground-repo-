@@ -118,10 +118,13 @@ func build_lot(i: int) -> void:
 			prop.position.z += 5.2-float(row[9])
 			if prop is Label3D:
 				prop.position.y = 4.3
-		venue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		venue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_building_shadow(venue, i*4+index)
 		for k in venue.mesh.get_surface_count():
 			var original := venue.mesh.surface_get_material(k) as StandardMaterial3D
-			if original and original.resource_name in ["brick","stone","concrete"]:
+			if original and original.resource_name == "glass":
+				venue.set_surface_override_material(k,window_glass())
+			elif original and original.resource_name in ["brick","stone","concrete"]:
 				var face := original.duplicate() as StandardMaterial3D
 				var tex := "urban_assembly/Urban_Venues_Bricks059_1K-JPG_Color.jpg" if original.resource_name=="brick" else "v45_art/surfaces/sidewalk_broom/base_color.jpg"
 				face.albedo_texture = load(CITY+tex)
@@ -148,6 +151,11 @@ func build_lot(i: int) -> void:
 			PLANTS.place(groups,species,pos,rng.randf()*TAU,Vector3.ONE*rng.randf_range(0.75,1.12))
 	TREES.mount(lot,{tree_id:trees})
 	lot.get_node(tree_id).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for species: String in groups:
+		var mesh: ArrayMesh = PLANTS.source(species)
+		for k in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(k) as StandardMaterial3D
+			mat.vertex_color_use_as_albedo = true
 	PLANTS.mount(lot,groups)
 
 func _process(delta: float) -> void:
@@ -155,3 +163,41 @@ func _process(delta: float) -> void:
 	if timer >= 0.5:
 		$FPS.text = "%d FPS" % Engine.get_frames_per_second()
 		timer = 0.0
+
+func window_glass() -> StandardMaterial3D:
+	if materials.has("window"): return materials["window"]
+	var pane := StandardMaterial3D.new()
+	pane.albedo_color = Color("#304751")
+	pane.roughness = 0.27
+	pane.metallic = 0.12
+	pane.metallic_specular = 0.58
+	materials["window"] = pane
+	return pane
+
+# Match the miniature generator's setbacks. A closed shadow hull prevents thin
+# trim and individual window reveals from projecting disconnected outlines.
+func add_building_shadow(venue: MeshInstance3D, style: int) -> void:
+	var floors := 4 + style%4 + (2 if style/4 == 3 else 0)
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var width := 12.45
+	var depth := 10.25
+	var shoulder := (2.7 + 20.0 + 2.35 + (floors-2)*16.85)*0.2
+	var roof := shoulder + 16.85*0.2
+	var lower := Vector3(width,shoulder,depth)
+	builder.append_from(box,0,Transform3D(Basis.from_scale(lower),Vector3.UP*shoulder*0.5))
+	if style%3 == 1:
+		width -= 1.2
+		depth -= 0.8
+	var top := Vector3(width,roof-shoulder,depth)
+	builder.append_from(box,0,Transform3D(Basis.from_scale(top),Vector3.UP*(shoulder+roof)*0.5))
+	var cap_height := venue.mesh.get_aabb().end.y - roof
+	var cap := Vector3(width*.48,cap_height,depth*.53)
+	builder.append_from(box,0,Transform3D(Basis.from_scale(cap),Vector3((style%3-1)*0.8,roof+cap_height*.5,0)))
+	var hull := MeshInstance3D.new()
+	hull.name = "BuildingShadow"
+	hull.mesh = builder.commit()
+	hull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	venue.add_child(hull)
