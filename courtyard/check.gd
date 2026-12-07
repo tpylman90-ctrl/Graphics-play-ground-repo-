@@ -12,7 +12,8 @@ func run() -> void:
 	for name_ in scene.LOTS:
 		var lot = scene.get_node(name_)
 		var kit = lot.find_child("UrbanKit",true,false)
-		ok = ok and kit != null and kit.get_child_count()==2 and lot.find_child("Library_bracken-fern",true,false)!=null
+		ok = ok and kit != null and kit.get_child_count()==4 and lot.find_child("Library_bracken-fern",true,false)!=null
+	ok = ok and scene.district.count == 96
 	var player = scene.get_node("Player")
 	var start: Vector3 = player.position
 	scene.get_node("TouchControls").movement = Vector2(0,-1)

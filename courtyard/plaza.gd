@@ -7,6 +7,7 @@ const CITY := "res://assets/city/"
 const LOTS := ["Dispatch Yard", "Garden Arcade", "Canal Market", "Skyline Court"]
 const VENUES := [[0,1],[2,3],[6,7],[8,9]]
 var materials := {}
+var district := preload("res://courtyard/density.gd").new()
 var timer := 0.0
 
 func surface(id: String, color: Color, texture := "", normal := "", repeat := 1.0) -> Material:
@@ -57,19 +58,20 @@ func _ready() -> void:
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.75
+	env.ambient_light_energy = 0.52
+	env.tonemap_exposure = 0.90
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-32,-42,0)
 	sun.light_color = Color("#ffe4bd")
-	sun.light_energy = 1.1
+	sun.light_energy = 0.82
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 42
 	add_child(sun)
 	var road := surface("asphalt",Color.WHITE,"v45_art/surfaces/asphalt_aged/base_color.jpg","v45_art/surfaces/asphalt_aged/normal.png",4)
-	slab(self,Vector3(0,-0.16,0),Vector3(92,0.32,92),road,true)
+	slab(self,Vector3(0,-0.16,0),Vector3(260,0.32,260),road,true)
 	var stripe := surface("crossing",Color("#d1c9ab"))
 	for i in range(-3,4):
 		for side in [-1,1]:
@@ -80,6 +82,7 @@ func _ready() -> void:
 		collider(self,Vector3(0,2,side*46),Vector3(92,4,0.2))
 	URBAN.prime()
 	for i in 4: build_lot(i)
+	district.surround(self)
 
 func build_lot(i: int) -> void:
 	var sx := -1 if i%2==0 else 1
@@ -89,21 +92,38 @@ func build_lot(i: int) -> void:
 	lot.position = Vector3(22*sx,0,22*sz)
 	add_child(lot)
 	var curb := surface("curb",Color.WHITE,"v45_art/surfaces/sidewalk_broom/base_color.jpg","v45_art/surfaces/sidewalk_broom/normal.png",2.5)
-	var tiles := ["foundry_brick","garden_path","quay_paving","plaza_tiles"]
+	var tile_tones := [Color("#827970"),Color("#8b8778"),Color("#777f80"),Color("#898784")]
 	slab(lot,Vector3(0,0.035,0),Vector3(32,0.07,32),curb,true)
-	slab(lot,Vector3(0,0.078,0),Vector3(29.4,0.016,29.4),surface(tiles[i],Color.WHITE,"district_materials/"+tiles[i]+".png","",3))
+	slab(lot,Vector3(0,0.078,0),Vector3(29.4,0.016,29.4),surface("walk"+str(i),tile_tones[i],"v45_art/surfaces/sidewalk_broom/base_color.jpg","v45_art/surfaces/sidewalk_broom/normal.png",2.8))
 	var rows := []
-	for j in 2:
-		var row: Array = URBAN.SITES[VENUES[i][j]].duplicate()
-		row[3] = (-7.35 if j==0 else 7.35)
-		row[4] = sz*7.8
-		row[5] = PI if sz>0 else 0.0
+	for j in 4:
+		var row: Array = URBAN.SITES[VENUES[i][j] if j<2 else 10+(2*i+j-2)%7].duplicate()
+		row[3] = (-7.35 if j%2==0 else 7.35)
+		row[4] = sz*(8.5 if j<2 else -5.2)
+		row[5] = PI if (sz>0)==(j>=2) else 0.0
 		rows.append(row)
 		collider(lot,Vector3(row[3],3.25,row[4]),Vector3(row[6]-0.5,6.5,row[7]-0.5))
 	var platform := Node3D.new()
 	platform.position.y = 0.085
 	lot.add_child(platform)
 	URBAN.mount(platform,rows)
+	var upper := []
+	for venue: MeshInstance3D in platform.get_node("UrbanKit").get_children():
+		var local_bounds := venue.get_aabb()
+		var box: AABB = venue.transform * local_bounds
+		var center := box.get_center()
+		var style := i*4+upper.size()
+		district.tower(upper,center.x,center.z,box.size.x*.88,box.size.z*.80,3.05*(2+style%5),box.end.y-.35,style)
+		for k in venue.mesh.get_surface_count():
+			var original := venue.mesh.surface_get_material(k) as StandardMaterial3D
+			if original and ("Opaque" in original.resource_name or k==0):
+				var finish := original.duplicate() as StandardMaterial3D
+				finish.vertex_color_use_as_albedo = true
+				finish.albedo_color = Color("#788b95")
+				finish.roughness = 0.53
+				venue.set_surface_override_material(k,finish)
+				break
+	district.batch(lot,upper)
 	var tree_id: String = ["oak_full","oak_split","pine_bent","oak_full"][i]
 	var trees := []
 	var groups := {}
@@ -111,14 +131,14 @@ func build_lot(i: int) -> void:
 	rng.seed = 5418+i
 	var soil := surface("soil",Color("#b8ac92"),"landscape/woodland.jpg","",2.1)
 	for x in [-9,8]:
-		var center := Vector3(x,0.09,-sz*8.8)
-		slab(lot,center+Vector3.UP*0.07,Vector3(6.4,0.14,5.2),curb,true)
-		slab(lot,center+Vector3.UP*0.153,Vector3(6.05,0.026,4.85),soil)
+		var center := Vector3(x,0.09,-sz*13.25)
+		slab(lot,center+Vector3.UP*0.07,Vector3(5.4,0.14,3.5),curb,true)
+		slab(lot,center+Vector3.UP*0.153,Vector3(5.15,0.026,3.25),soil)
 		var tree_at := center+Vector3.UP*0.17
 		trees.append([Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled_local(Vector3.ONE*rng.randf_range(1.03,1.27)),tree_at),Color.WHITE])
 		collider(lot,tree_at+Vector3.UP*1.35,Vector3(0.42,2.7,0.42))
 		for j in 13:
-			var pos := tree_at+Vector3(rng.randf_range(-2.6,2.6),0,rng.randf_range(-2,2))
+			var pos := tree_at+Vector3(rng.randf_range(-2.3,2.3),0,rng.randf_range(-1.45,1.45))
 			var species: String = ["little-bluestem","black-eyed-susans","bracken-fern"][j%3]
 			PLANTS.place(groups,species,pos,rng.randf()*TAU,Vector3.ONE*rng.randf_range(0.75,1.12))
 	TREES.mount(lot,{tree_id:trees})

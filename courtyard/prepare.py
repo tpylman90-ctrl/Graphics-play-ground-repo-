@@ -5,7 +5,7 @@ game = Path(sys.argv[1])
 here = Path(__file__).resolve().parent
 dest = game / "courtyard"
 dest.mkdir(exist_ok=True)
-for name in ("Plaza.tscn", "plaza.gd", "check.gd", "preview.gd"):
+for name in ("Plaza.tscn", "plaza.gd", "check.gd", "preview.gd","density.gd","city_skin.gdshader"):
     copy(here / name, dest / name)
 p = game / "project.godot"
 p.write_text(p.read_text().replace("res://scenes/menu/LaunchMenu.tscn", "res://courtyard/Plaza.tscn").replace("[application]", "[application]\nrun/max_fps=60"))

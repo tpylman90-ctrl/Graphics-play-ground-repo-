@@ -1,6 +1,6 @@
 # Foundry graphics playground
 
-The Android app opens on foot at the shared intersection of a two-by-two city square. Walk with the left thumb and drag the right half to look. Low View brings the camera down to inspect surfaces and planting. The square contains Dispatch Yard, Garden Arcade, Canal Market and Skyline Court, with two original game venues per block.
+The Android app opens on foot at the shared intersection of a two-by-two city square. Walk with the left thumb and drag the right half to look. Low View brings the camera down to inspect surfaces and planting. The square contains Dispatch Yard, Garden Arcade, Canal Market and Skyline Court, with four original game venue placements per block, stepped upper floors and 80 surrounding skyline buildings.
 
 Ground surfaces use world-scale texture tiling. Asphalt and broom-finished concrete carry normal maps. Storefronts use their imported materials, scanned service props and signs. Each block has bark- and leaf-textured trees with planted understory, daylight panorama lighting and a directional sun with 42 m shadow reach.
 
