@@ -66,17 +66,21 @@ jobs:
       - name: Restore game assets and prepare the playable lab
         run: |
           python3 source-game/open-world/restore_assets.py
-          python3 drive/prepare.py source-game/open-world
+          python3 courtyard/prepare.py source-game/open-world
           godot --headless --path source-game/open-world --editor --import > "$RUNNER_TEMP/import.log" 2>&1 || { tail -100 "$RUNNER_TEMP/import.log"; exit 1; }
-      - name: Drive the Helix through the Foundry intersection
+      - name: Verify all four blocks and pedestrian movement
         run: |
           set -euo pipefail
-          timeout 240 godot --headless --path source-game/open-world --fixed-fps 60 --script res://tests/drive_smoke.gd -- --touch-preview 2>&1 | tee build/drive.log
+          timeout 240 godot --headless --path source-game/open-world --fixed-fps 60 --script res://courtyard/check.gd -- --touch-preview 2>&1 | tee build/drive.log
           ! grep -E 'SCRIPT ERROR|^ERROR:' build/drive.log
-          grep -q 'REAL_DRIVE_SMOKE: PASS' build/drive.log
-      - name: Build playable Android drive
-        run: godot --headless --path source-game/open-world --export-debug Android "$GITHUB_WORKSPACE/build/Foundry-Playground-Drive.apk"
+          grep -q 'PLAZA CHECK PASS' build/drive.log
+      - name: Render street and overhead views
+        run: |
+          export PLAZA_PREVIEW="$GITHUB_WORKSPACE/build"
+          xvfb-run -a godot --path source-game/open-world --audio-driver Dummy --resolution 1152x648 --script res://courtyard/preview.gd
+      - name: Build Android walking platform
+        run: godot --headless --path source-game/open-world --export-debug Android "$GITHUB_WORKSPACE/build/Foundry-Four-Block-Square.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Foundry-Playground-Drive
+          name: Foundry-Four-Block-Square
           path: build/
