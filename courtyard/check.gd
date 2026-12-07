@@ -13,7 +13,10 @@ func run() -> void:
 		var lot = scene.get_node(name_)
 		var kit = lot.find_child("UrbanKit",true,false)
 		ok = ok and kit != null and kit.get_child_count()==4 and lot.find_child("Library_bracken-fern",true,false)!=null
-	ok = ok and scene.district.count == 96
+		if kit:
+			for venue in kit.get_children():
+				ok = ok and venue.mesh != null and venue.mesh.resource_path.begins_with("res://courtyard/models/")
+	ok = ok and scene.district.count == 80
 	var player = scene.get_node("Player")
 	var start: Vector3 = player.position
 	scene.get_node("TouchControls").movement = Vector2(0,-1)

@@ -5,6 +5,7 @@ const TREES := preload("res://scripts/world/landscape_assets.gd")
 const PLANTS := preload("res://scripts/world/library_landscape.gd")
 const CITY := "res://assets/city/"
 const LOTS := ["Dispatch Yard", "Garden Arcade", "Canal Market", "Skyline Court"]
+const PRINT_MODELS := ["Dispatch","PressHall","RowHouse","MeridianCourt","GlassArcade","ParkSteps","GardenRow","ExchangeTower","BondedStores","Tidegate","CanalOffice","SkylineRise","Cloudline","NightSignal","ParcelTower","FoundryExchange"]
 const VENUES := [[0,1],[2,3],[6,7],[8,9]]
 var materials := {}
 var district := preload("res://courtyard/density.gd").new()
@@ -102,28 +103,32 @@ func build_lot(i: int) -> void:
 		row[4] = sz*(8.5 if j<2 else -5.2)
 		row[5] = PI if (sz>0)==(j>=2) else 0.0
 		rows.append(row)
-		collider(lot,Vector3(row[3],3.25,row[4]),Vector3(row[6]-0.5,6.5,row[7]-0.5))
+		collider(lot,Vector3(row[3],3.25,row[4]),Vector3(12.8,6.5,10.4))
 	var platform := Node3D.new()
 	platform.position.y = 0.085
 	lot.add_child(platform)
 	URBAN.mount(platform,rows)
-	var upper := []
-	for venue: MeshInstance3D in platform.get_node("UrbanKit").get_children():
-		var local_bounds := venue.get_aabb()
-		var box: AABB = venue.transform * local_bounds
-		var center := box.get_center()
-		var style := i*4+upper.size()
-		district.tower(upper,center.x,center.z,box.size.x*.88,box.size.z*.80,3.05*(2+style%5),box.end.y-.35,style)
+	var kit := platform.get_node("UrbanKit")
+	for index in kit.get_child_count():
+		var venue := kit.get_child(index) as MeshInstance3D
+		var model_name: String = PRINT_MODELS[i*4+index]
+		venue.mesh = load("res://courtyard/models/"+model_name+".obj") as Mesh
+		var row: Array = rows[index]
+		for prop: Node3D in venue.get_children():
+			prop.position.z += 5.2-float(row[9])
+			if prop is Label3D:
+				prop.position.y = 4.3
+		venue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for k in venue.mesh.get_surface_count():
 			var original := venue.mesh.surface_get_material(k) as StandardMaterial3D
-			if original and ("Opaque" in original.resource_name or k==0):
-				var finish := original.duplicate() as StandardMaterial3D
-				finish.vertex_color_use_as_albedo = true
-				finish.albedo_color = Color("#788b95")
-				finish.roughness = 0.53
-				venue.set_surface_override_material(k,finish)
-				break
-	district.batch(lot,upper)
+			if original and original.resource_name in ["brick","stone","concrete"]:
+				var face := original.duplicate() as StandardMaterial3D
+				var tex := "urban_assembly/Urban_Venues_Bricks059_1K-JPG_Color.jpg" if original.resource_name=="brick" else "v45_art/surfaces/sidewalk_broom/base_color.jpg"
+				face.albedo_texture = load(CITY+tex)
+				face.uv1_triplanar = true
+				face.uv1_world_triplanar = true
+				face.uv1_scale = Vector3.ONE * 0.45
+				venue.set_surface_override_material(k, face)
 	var tree_id: String = ["oak_full","oak_split","pine_bent","oak_full"][i]
 	var trees := []
 	var groups := {}

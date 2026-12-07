@@ -66,6 +66,7 @@ jobs:
       - name: Restore game assets and prepare the playable lab
         run: |
           python3 source-game/open-world/restore_assets.py
+          python3 models/build.py "$RUNNER_TEMP/print-models" source-game/open-world/courtyard/models
           python3 courtyard/prepare.py source-game/open-world
           godot --headless --path source-game/open-world --editor --import > "$RUNNER_TEMP/import.log" 2>&1 || { tail -100 "$RUNNER_TEMP/import.log"; exit 1; }
       - name: Verify all four blocks and pedestrian movement
@@ -84,3 +85,7 @@ jobs:
         with:
           name: Foundry-Four-Block-Square
           path: build/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Foundry-Architecture-STL-1-to-200
+          path: ${{ runner.temp }}/print-models/*.stl
